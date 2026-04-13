@@ -1,21 +1,13 @@
 import logging
 
-import psycopg2
-from psycopg2.extras import execute_values
+import psycopg
 
 logger = logging.getLogger(__name__)
-
-INSERT_SQL = """
-    INSERT INTO raw_market_data
-        (coin_id, symbol, name, current_price, market_cap,
-         total_volume, price_change_pct_24h, circulating_supply)
-    VALUES %s
-"""
 
 
 def get_connection(database_url: str):
     """Open a connection to PostgreSQL."""
-    return psycopg2.connect(database_url)
+    return psycopg.connect(database_url)
 
 
 def load(records: list[dict], database_url: str) -> int:
@@ -42,7 +34,15 @@ def load(records: list[dict], database_url: str) -> int:
     conn = get_connection(database_url)
     try:
         with conn.cursor() as cur:
-            execute_values(cur, INSERT_SQL, rows)
+            cur.executemany(
+                """
+                INSERT INTO raw_market_data
+                    (coin_id, symbol, name, current_price, market_cap,
+                     total_volume, price_change_pct_24h, circulating_supply)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                rows,
+            )
         conn.commit()
         logger.info("Loaded %d rows into raw_market_data.", len(rows))
         return len(rows)
